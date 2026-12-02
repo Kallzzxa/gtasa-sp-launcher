@@ -316,9 +316,24 @@ void Client::process(bool canRender2d)
 	// GetSymbol returns 0 on failure — never dereference unchecked.
 	static uint32_t* pGameState = eng::as<uint32_t*>(eng::Sym::gGameState);
 	if (!g_bGameStarted && pGame && pGameState && *pGameState == 7) {
-		g_bGameStarted = true;
-		Settings::applyToGtaEngine(false);
-		pGame->StartGame();
+		if (offline_mode) {
+			// SP launcher: do NOT auto-start the game here. The engine is in
+			// the frontend menu (GS_FRONTEND) — let the user pick New Game /
+			// Load Game / Options from it. Just hide the loading overlays
+			// once so the menu is visible and touchable.
+			static bool s_offlineMenuShown = false;
+			if (!s_offlineMenuShown) {
+				s_offlineMenuShown = true;
+				Settings::applyToGtaEngine(false);
+				if (pUI) pUI->splashscreen()->setVisible(false);
+				if (g_java) g_java->showLoadingScreen(false);
+				spdlog::info("Offline mode: showing SP main menu (no auto-start)");
+			}
+		} else {
+			g_bGameStarted = true;
+			Settings::applyToGtaEngine(false);
+			pGame->StartGame();
+		}
 	}
 
 	// Everything below needs the loaded world: in the frontend/menu state the
@@ -376,23 +391,13 @@ void Client::process(bool canRender2d)
 
 			pGame->ToggleCJWalk(false); // so we can restore nop
 			pGame->ToggleCJWalk(true);
-			pGame->SetWorldTime(12, 0);
-			pGame->AddToLocalMoney(100000000);
-			pGame->GetCamera()->Restore();
-			pGame->GetCamera()->SetBehindPlayer();
-			if (CPlayerPed* pLocal = pGame->FindPlayerPed()) {
-				pLocal->SetModelIndex(271);
-				pLocal->SetHealth(1000.0f);
-				pLocal->SetArmour(1000.0f);
 
-				if (pLocal->m_ped) {
-					RwMatrix mat = pLocal->m_ped->GetMatrix().ToRwMatrix();
-					mat.pos = {2090.6255, 1164.5679, 11.6484};
-					pLocal->m_ped->SetMatrix(mat);
-					pLocal->SetTargetRotation(72.8293);
-					pGame->NewVehicle(411, mat.pos.x, mat.pos.y + 5.0f, mat.pos.z, 0.0f, false);
-				}
-			}
+			// No spawn overrides here (no teleport, no $100M, no model swap,
+			// no vehicle, no forced time/camera). The SP menu's New Game /
+			// Load Game drives the spawn and the camera through the engine,
+			// exactly like the stock game. The old free-roam overrides yanked
+			// the ped and the camera mid-load and left the camera stuck high
+			// above the player with CJ invisible.
 
 			uintptr_t* widgets = GetTouchWidgets();
 			if (!widgets || !widgets[sa::WidgetIDs::WIDGET_PED_MOVE] || !widgets[sa::WidgetIDs::WIDGET_ATTACK]) {

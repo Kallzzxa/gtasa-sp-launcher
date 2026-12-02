@@ -214,8 +214,15 @@ void Patches::apply()
 	allocModelTables();
 
 	// ---- Boot-scope patches (active in both online & offline modes) ----
-	patches::registerNop("StartGameScreen.SkipMenuSwitchOff", "NOP Menu_SwitchOffToGame in OnNewGameCheck",
-		patches::Scope::Boot, addr::Menu_SwitchOffToGame_StartGameScreen_OnNewGameCheck, 2, false);
+	// StartGameScreen.SkipMenuSwitchOff is ONLINE-only: it NOPs the
+	// Menu_SwitchOffToGame call inside OnNewGameCheck so the SA-MP client can
+	// drive the menu->game switch itself after net/widgets init. In offline
+	// (SP) mode the engine's own menu must perform that switch when the user
+	// picks New Game, or the menu would exit without ever starting the game.
+	if (!Client::offlineMode()) {
+		patches::registerNop("StartGameScreen.SkipMenuSwitchOff", "NOP Menu_SwitchOffToGame in OnNewGameCheck",
+			patches::Scope::Boot, addr::Menu_SwitchOffToGame_StartGameScreen_OnNewGameCheck, 2, false);
+	}
 
 	// Reveal all zones
 	if (uintptr_t zonesVisited = eng::addr(eng::Sym::CTheZones_ZonesVisited)) {
