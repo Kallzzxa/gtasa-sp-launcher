@@ -48,7 +48,15 @@ public final class GameDataImporter {
             "texdb/samp.img",
             "texdb/samp/samp.txt",
             "SAMP/main.scm",
-            "models/coll/peds.col"
+            "models/coll/peds.col",
+            // text/audio are late entries in files.zip, so a truncated import
+            // loses them first — and the game crashes at startup without
+            // american.gxt (main text table) or the audio .idx files.
+            "text/american.gxt",
+            "data/gta.dat",
+            "anim/ped.ifp",
+            "audio/SFX/GENRL.osw.idx",
+            "audio/STREAMS/AA.osw.idx"
     };
 
     private GameDataImporter() {}
