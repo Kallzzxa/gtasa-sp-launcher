@@ -345,6 +345,25 @@ void Client::process(bool canRender2d)
 	}
 	g_worldReady.store(true, std::memory_order_release);
 
+	if (offline_mode && pGame && pGameState) {
+		// SP camera fix: the SA-MP main.scm (loaded instead of the stock SP
+		// script via the OS_FileOpen redirect) parks the camera at a fixed
+		// high lobby position (1092,-2040,90) looking at the city. Online
+		// mode undoes that in CLocalPlayer::Spawn() (Restore +
+		// SetBehindPlayer), but offline SP has no spawn path, so the camera
+		// stays parked and CJ is never in frame. Restore the camera behind
+		// the player once per game start; re-armed when back in the menu.
+		static bool s_offlineCameraRestored = false;
+		if (*pGameState == 7) { // GS_FRONTEND
+			s_offlineCameraRestored = false;
+		} else if (!s_offlineCameraRestored) {
+			s_offlineCameraRestored = true;
+			pGame->GetCamera()->Restore();
+			pGame->GetCamera()->SetBehindPlayer();
+			spdlog::info("Offline mode: camera restored behind player (SAMP script parks it high)");
+		}
+	}
+
 	if (!gameInited) {
 		spdlog::info("Initializing game: core services...");
 		pPlayerTags = new PlayerTags();
